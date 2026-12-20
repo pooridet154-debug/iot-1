@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>แผงควบคุมฟาร์ม</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --field: #E7ECE2;
+  --paper: #F7F9F4;
+  --ink: #1C2B21;
+  --ink-2: #536358;
+  --line: #C9D4C4;
+  --leaf: #3F8A3C;
+  --sun: #C98200;
+  --water: #2878A6;
+  --alert: #B8412F;
+  --font-display: "Prompt", "Noto Sans Thai", system-ui, sans-serif;
+  --font-body: "Sarabun", "Noto Sans Thai", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--field);
+  color: var(--ink);
+  font: 400 17px/1.55 var(--font-body);
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--water); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.app { max-width: 720px; margin: 0 auto; padding: 16px 14px 40px; }
+
+/* ---------- ส่วนหัว ---------- */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.top h1 { font: 600 22px/1.2 var(--font-display); margin: 0; }
+.top-right { display: flex; align-items: center; gap: 8px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--paper); font-weight: 500; font-size: 15px; white-space: nowrap;
+}
+.pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-2); }
+.pill.on i { background: var(--leaf); }
+.pill.off i { background: var(--alert); }
+.link-btn { border: 0; background: none; padding: 6px 4px; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; font-size: 15px; }
+
+.notice {
+  background: #FBEFD5; border: 1px solid #E5C77E; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 15.5px;
+}
+
+/* ---------- ค่าปัจจุบัน ---------- */
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-bottom: 14px; }
+.panel h2 { font: 600 18px/1.3 var(--font-display); margin: 0 0 12px; }
+.readings { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 0; overflow: hidden; }
+.reading { padding: 18px 18px 20px; }
+.reading + .reading { border-left: 1px solid var(--line); }
+.reading .label { color: var(--ink-2); font-weight: 500; }
+.reading .value { font: 600 clamp(44px, 13vw, 68px)/1.05 var(--font-display); letter-spacing: -0.02em; margin: 2px 0 10px; }
+.reading .value small { font-size: .4em; font-weight: 500; letter-spacing: 0; margin-left: 3px; color: var(--ink-2); }
+.scale { position: relative; height: 6px; border-radius: 3px; margin: 4px 4px 10px; }
+.scale.temp { background: linear-gradient(90deg, var(--water) 0%, var(--leaf) 30%, var(--leaf) 55%, var(--sun) 72%, var(--alert) 100%); }
+.scale.hum  { background: linear-gradient(90deg, var(--sun) 0%, var(--leaf) 40%, var(--leaf) 75%, var(--water) 100%); }
+.scale b {
+  position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%;
+  background: var(--paper); border: 3px solid var(--ink); left: 0;
+}
+.reading .state { font-weight: 600; }
+.updated { padding: 10px 18px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 15px; grid-column: 1 / -1; }
+
+/* ---------- กราฟ ---------- */
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.panel-head h2 { margin: 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.seg button { border: 0; background: none; padding: 7px 14px; font-weight: 500; }
+.seg button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.chart-box { position: relative; height: 260px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; font-size: 15.5px; color: var(--ink-2); }
+.stats strong { color: var(--ink); font-weight: 600; }
+.empty { color: var(--ink-2); padding: 24px 0; text-align: center; }
+
+/* ---------- สวิตช์ ---------- */
+.rows { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; }
+.row + .row { border-top: 1px solid var(--line); }
+.row-main { min-width: 0; }
+.name { display: flex; align-items: center; gap: 10px; font: 500 19px/1.3 var(--font-display); }
+.name span { overflow-wrap: anywhere; }
+.edit { border: 0; background: none; color: var(--ink-2); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; padding: 4px; }
+.sub { font-size: 15.5px; color: var(--ink-2); }
+.sub.is-on { color: var(--leaf); font-weight: 600; }
+.sub.is-wait { color: var(--sun); font-weight: 500; }
+.dev { padding: 16px 0; }
+.dev + .dev { border-top: 1px solid var(--line); }
+.dev-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.badge {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+  border: 2px solid; font: 600 17px/1.2 var(--font-display); white-space: nowrap;
+}
+.badge::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2.5px solid currentColor; }
+.badge.on { background: #DDEFD8; color: #1D5A1B; border-color: var(--leaf); }
+.badge.on::before { background: currentColor; }
+.badge.off { background: #EEF0EC; color: #4A584E; border-color: #AEBAA9; }
+.act { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.act button {
+  min-height: 52px; border-radius: 12px; border: 2px solid var(--line); background: #fff;
+  font: 600 19px var(--font-display); color: var(--ink);
+}
+.act button:hover:not([aria-pressed=true]):not(:disabled) { border-color: var(--ink-2); }
+.act button[aria-pressed=true] { cursor: default; color: #fff; }
+.act .b-on[aria-pressed=true]  { background: var(--leaf); border-color: var(--leaf); }
+.act .b-off[aria-pressed=true] { background: var(--ink); border-color: var(--ink); }
+.act button:disabled { opacity: .55; cursor: wait; }
+.dev .sub { margin-top: 8px; min-height: 1.55em; }
+.name .num {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--ink); color: #fff; font: 600 15px var(--font-display);
+}
+
+.btn-off {
+  flex: none; min-height: 44px; padding: 8px 16px; border-radius: 10px;
+  border: 1.5px solid var(--alert); background: transparent; color: var(--alert); font: 600 16px var(--font-display);
+}
+.btn-off:hover:not(:disabled) { background: var(--alert); color: #fff; }
+.btn-off:disabled { opacity: .45; cursor: default; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: calc(100% - 28px);
+  background: var(--ink); color: #fff; padding: 11px 18px; border-radius: 12px; font-weight: 500; z-index: 10;
+}
+@media (max-width: 380px) { .reading { padding: 14px 12px 16px; } .updated { padding: 10px 12px; } }
+</style>
+</head>
+<body>
+
+<!-- ===== หน้าแผงควบคุม ===== -->
+<div class="app" id="appView">
+  <header class="top">
+    <h1 id="farmName">ฟาร์มของฉัน</h1>
+    <div class="top-right">
+      <span class="pill" id="boardPill"><i></i><span id="boardText">กำลังตรวจสอบ</span></span>
+    </div>
+  </header>
+
+  <div class="notice" id="offlineNotice" hidden></div>
+
+  <section class="panel readings" aria-label="ค่าปัจจุบัน">
+    <div class="reading">
+      <div class="label">อุณหภูมิ</div>
+      <div class="value"><span id="tVal">--</span><small>°C</small></div>
+      <div class="scale temp"><b id="tMark"></b></div>
+      <div class="state" id="tState"></div>
+    </div>
+    <div class="reading">
+      <div class="label">ความชื้นในอากาศ</div>
+      <div class="value"><span id="hVal">--</span><small>%</small></div>
+      <div class="scale hum"><b id="hMark"></b></div>
+      <div class="state" id="hState"></div>
+    </div>
+    <div class="updated" id="updated">รอข้อมูลจากบอร์ด</div>
+  </section>
+
+  <section class="panel" aria-label="กราฟย้อนหลัง">
+    <div class="panel-head">
+      <h2>ค่าย้อนหลัง</h2>
+      <div class="seg" role="group" aria-label="ช่วงเวลา">
+        <button type="button" data-hours="24" aria-pressed="true">24 ชม.</button>
+        <button type="button" data-hours="168" aria-pressed="false">7 วัน</button>
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="chart" role="img" aria-label="กราฟอุณหภูมิและความชื้นย้อนหลัง"></canvas></div>
+    <div class="empty" id="chartEmpty" hidden>ยังไม่มีข้อมูลในช่วงนี้ บอร์ดจะบันทึกค่าทุก 5 นาที</div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="panel" aria-label="ควบคุมอุปกรณ์">
+    <div class="panel-head">
+      <h2>ควบคุมอุปกรณ์</h2>
+      <button class="btn-off" id="allOff" type="button">ปิดทั้งหมด</button>
+    </div>
+    <div class="notice" id="linkMsg" role="alert" hidden></div>
+    <ul class="rows" id="rows"></ul>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+/* ============ ตั้งค่า ============ */
+const CFG = {
+  API_URL: "https://script.google.com/macros/s/AKfycbxqiLbh0zM810TheGBFX_HBmiFbuIJFh8-jbfTMVWjKBz4DRiD33gizlLNkqXJMDHhWKQ/exec",  // วาง URL ของ Apps Script Web app
+  FARM_NAME: "ฟาร์มของฉัน",
+  REFRESH_MS: 15000,          // รีเฟรชข้อมูลทุกกี่มิลลิวินาที
+  ONLINE_WITHIN_MS: 90000,    // ถือว่าบอร์ดออนไลน์ถ้าติดต่อมาในช่วงนี้
+  TEMP: { cool: 20, hot: 35, extreme: 40, min: 10, max: 45 },   // เกณฑ์อุณหภูมิ °C
+  HUM:  { dry: 40, wet: 80, min: 0, max: 100 }                  // เกณฑ์ความชื้น %
+};
+
+/* ============ ตัวช่วย ============ */
+const $ = id => document.getElementById(id);
+let hours = 24;
+let chart = null;
+let busy = new Set();
+let waitUntil = {};         // ช่อง -> เวลาที่ยังแสดงข้อความ "สั่งแล้ว"
+let lastData = null;
+let loaded = false;        // true เมื่อโหลดข้อมูลจริงจากชีตสำเร็จแล้ว
+let timer = null;
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.id);
+  toast.id = setTimeout(() => t.hidden = true, 3200);
+}
+
+async function api(params) {
+  const url = CFG.API_URL + "?" + new URLSearchParams(params);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("network");
+  try { return await res.json(); } catch { throw new Error("notjson"); }
+}
+
+function explainError(e) {
+  if (e.message === "auth")
+    return "หลังบ้าน (Apps Script) ยังเป็นเวอร์ชันเก่าที่ต้องใช้รหัสผ่าน ให้วาง Code.gs ใหม่แล้ว Deploy เป็น New version";
+  if (e.message === "notjson")
+    return "Apps Script ไม่ได้ตอบเป็นข้อมูล JSON ให้ตรวจว่า Deploy เป็น Web app และตั้ง Who has access เป็น Anyone";
+  if (e.message === "network" || e instanceof TypeError)
+    return "ติดต่อ Apps Script ไม่ได้ ตรวจสอบอินเทอร์เน็ต และตรวจว่า Deploy ตั้ง Who has access เป็น Anyone";
+  return "หลังบ้านตอบกลับว่า: " + e.message;
+}
+function showLinkError(e) {
+  const m = $("linkMsg");
+  m.textContent = "ยังคุมอุปกรณ์ไม่ได้: " + explainError(e);
+  m.hidden = false;
+}
+
+function ago(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return s + " วินาทีที่แล้ว";
+  const m = Math.round(s / 60);
+  if (m < 60) return m + " นาทีที่แล้ว";
+  const h = Math.round(m / 60);
+  if (h < 48) return h + " ชั่วโมงที่แล้ว";
+  return Math.round(h / 24) + " วันที่แล้ว";
+}
+const clamp01 = x => Math.min(1, Math.max(0, x));
+const clock = ts => new Date(ts).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+
+/* ============ เริ่มแผงควบคุม ============ */
+function showApp() {
+  refresh();
+  clearInterval(timer);
+  timer = setInterval(() => { if (!document.hidden) refresh(); }, CFG.REFRESH_MS);
+}
+
+/* ============ โหลดและแสดงผล ============ */
+async function refresh() {
+  try {
+    const d = await api({ action: "get", hours });
+    if (d.error) throw new Error(d.error);
+    render(d);
+    $("linkMsg").hidden = true;
+  } catch (e) {
+    $("offlineNotice").hidden = false;
+    $("offlineNotice").textContent = "โหลดข้อมูลไม่สำเร็จ: " + explainError(e);
+    showLinkError(e);
+  }
+}
+
+function tempState(t) {
+  const c = CFG.TEMP;
+  if (t >= c.extreme) return ["ร้อนจัด", "var(--alert)"];
+  if (t >= c.hot) return ["ร้อน", "var(--sun)"];
+  if (t < c.cool) return ["เย็น", "var(--water)"];
+  return ["พอดี", "var(--leaf)"];
+}
+function humState(h) {
+  const c = CFG.HUM;
+  if (h < c.dry) return ["แห้ง", "var(--sun)"];
+  if (h > c.wet) return ["ชื้นมาก", "var(--water)"];
+  return ["พอดี", "var(--leaf)"];
+}
+
+function render(d) {
+  lastData = d;
+  loaded = true;
+  renderStatus(d);
+  renderReadings(d);
+  renderChart(d);
+  renderSwitches(d.relay);
+}
+
+function renderStatus(d) {
+  const online = d.seen && (d.now - d.seen) < CFG.ONLINE_WITHIN_MS;
+  $("boardPill").className = "pill " + (online ? "on" : "off");
+  $("boardText").textContent = online ? "บอร์ดออนไลน์" : "บอร์ดออฟไลน์";
+  const n = $("offlineNotice");
+  if (online) { n.hidden = true; return; }
+  n.hidden = false;
+  n.textContent = d.seen
+    ? "บอร์ดไม่ได้ติดต่อมา " + ago(d.now - d.seen) + " คำสั่งที่กดจะทำงานเมื่อบอร์ดกลับมาออนไลน์ ตรวจสอบไฟเลี้ยงและสัญญาณ WiFi ที่ฟาร์ม"
+    : "ยังไม่พบการติดต่อจากบอร์ด ตรวจสอบไฟเลี้ยงและสัญญาณ WiFi ที่ฟาร์ม";
+}
+
+function renderReadings(d) {
+  const L = d.latest;
+  if (!L) {
+    ["tVal", "hVal"].forEach(i => $(i).textContent = "--");
+    $("tState").textContent = $("hState").textContent = "";
+    $("updated").textContent = "รอข้อมูลจากบอร์ด";
+    return;
+  }
+  $("tVal").textContent = L.t.toFixed(1);
+  $("hVal").textContent = L.h.toFixed(0);
+  const [ts, tc] = tempState(L.t), [hs, hc] = humState(L.h);
+  $("tState").textContent = ts; $("tState").style.color = tc;
+  $("hState").textContent = hs; $("hState").style.color = hc;
+  $("tMark").style.left = (clamp01((L.t - CFG.TEMP.min) / (CFG.TEMP.max - CFG.TEMP.min)) * 100) + "%";
+  $("hMark").style.left = (clamp01((L.h - CFG.HUM.min) / (CFG.HUM.max - CFG.HUM.min)) * 100) + "%";
+  $("updated").textContent = "บันทึกล่าสุดเวลา " + clock(L.ts) + " (" + ago(d.now - L.ts) + ")";
+}
+
+function renderChart(d) {
+  const pts = d.history || [];
+  $("chartEmpty").hidden = pts.length > 0;
+  document.querySelector(".chart-box").hidden = pts.length === 0;
+
+  const s = d.stats;
+  $("stats").innerHTML = "";
+  if (s) {
+    const mk = (label, a, b, unit) => {
+      const div = document.createElement("div");
+      div.append(label + " ");
+      const st = document.createElement("strong");
+      st.textContent = a.toFixed(1) + " ถึง " + b.toFixed(1) + " " + unit;
+      div.append(st);
+      return div;
+    };
+    $("stats").append(mk("อุณหภูมิ", s.tMin, s.tMax, "°C"), mk("ความชื้น", s.hMin, s.hMax, "%"));
+  }
+  if (!pts.length) return;
+
+  const fmt = ts => {
+    const dt = new Date(ts);
+    return hours <= 24
+      ? clock(ts)
+      : dt.toLocaleDateString("th-TH", { day: "numeric", month: "short" }) + " " + clock(ts);
+  };
+  const labels = pts.map(p => fmt(p[0]));
+  const temps = pts.map(p => p[1]);
+  const hums = pts.map(p => p[2]);
+
+  if (!chart) {
+    const css = getComputedStyle(document.documentElement);
+    const sun = css.getPropertyValue("--sun").trim(), water = css.getPropertyValue("--water").trim();
+    const line = css.getPropertyValue("--line").trim(), ink2 = css.getPropertyValue("--ink-2").trim();
+    Chart.defaults.font.family = '"Sarabun", "Noto Sans Thai", sans-serif';
+    Chart.defaults.font.size = 13;
+    chart = new Chart($("chart"), {
+      type: "line",
+      data: { labels, datasets: [
+        { label: "อุณหภูมิ (°C)", data: temps, yAxisID: "y", borderColor: sun, backgroundColor: sun, borderWidth: 2.5, tension: 0.3, pointRadius: 0, pointHoverRadius: 4 },
+        { label: "ความชื้น (%)", data: hums, yAxisID: "y1", borderColor: water, backgroundColor: water, borderWidth: 2.5, tension: 0.3, pointRadius: 0, pointHoverRadius: 4 }
+      ]},
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: { legend: { position: "top", align: "start", labels: { usePointStyle: true, boxWidth: 8, color: ink2 } } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: ink2, maxTicksLimit: 6, maxRotation: 0 } },
+          y: { position: "left", grid: { color: line }, ticks: { color: sun, callback: v => v + "°" } },
+          y1: { position: "right", grid: { display: false }, ticks: { color: water, callback: v => v + "%" } }
+        }
+      }
+    });
+  } else {
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = temps;
+    chart.data.datasets[1].data = hums;
+    chart.update();
+  }
+}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+function renderSwitches(relay) {
+  $("allOff").disabled = !loaded || busy.size > 0 || !relay.some(r => r.state === "ON");
+  const ul = $("rows");
+  ul.innerHTML = "";
+  relay.forEach((r, i) => {
+    const ch = i + 1, on = r.state === "ON";
+    const waiting = (waitUntil[ch] || 0) > Date.now();
+
+    const li = el("li", "dev");
+    li.setAttribute("role", "group");
+    li.setAttribute("aria-label", r.name);
+
+    const top = el("div", "dev-top");
+    const name = el("div", "name");
+    name.append(el("span", "num", String(ch)), el("span", "", r.name));
+    const edit = el("button", "edit", "แก้ชื่อ");
+    edit.type = "button";
+    edit.setAttribute("aria-label", "แก้ชื่อของ " + r.name);
+    edit.addEventListener("click", () => renameChannel(ch, r.name));
+    name.append(edit);
+    top.append(name, el("span", "badge " + (on ? "on" : "off"), on ? "เปิดอยู่" : "ปิดอยู่"));
+
+    const act = el("div", "act");
+    [["ON", "เปิด", "b-on"], ["OFF", "ปิด", "b-off"]].forEach(([val, label, cls]) => {
+      const b = el("button", cls, label);
+      b.type = "button";
+      const active = (val === "ON") === on;
+      b.setAttribute("aria-pressed", String(active));
+      b.setAttribute("aria-label", label + " " + r.name);
+      b.disabled = busy.has(ch) || !loaded;
+      b.addEventListener("click", () => { if (!active) setRelay(ch, val); });
+      act.append(b);
+    });
+
+    li.append(top, act, el("div", "sub " + (waiting ? "is-wait" : ""),
+      waiting ? "สั่ง" + (on ? "เปิด" : "ปิด") + "แล้ว บอร์ดจะทำงานภายใน 10 วินาที" : ""));
+    ul.append(li);
+  });
+}
+
+async function setRelay(ch, state) {
+  busy.add(ch);
+  renderSwitches(lastData.relay);
+  try {
+    const d = await api({ action: "set", ch, state });
+    if (d.error) throw new Error(d.error);
+    lastData.relay[ch - 1].state = state;
+    waitUntil[ch] = Date.now() + 10000;
+    setTimeout(() => lastData && renderSwitches(lastData.relay), 10200);
+    toast("สั่ง" + (state === "ON" ? "เปิด " : "ปิด ") + lastData.relay[ch - 1].name + " แล้ว");
+    refresh();            // อ่านสถานะจริงจากชีตกลับมายืนยันอีกครั้ง
+  } catch (e) {
+    showLinkError(e);
+    toast("สั่งไม่สำเร็จ ดูสาเหตุในกรอบเตือนด้านบนของรายการอุปกรณ์");
+  } finally {
+    busy.delete(ch);
+    renderSwitches(lastData.relay);
+  }
+}
+
+async function allOff() {
+  if (!lastData) return;
+  const targets = lastData.relay.map((r, i) => [i + 1, r.state]).filter(x => x[1] === "ON").map(x => x[0]);
+  if (!targets.length) { toast("ทุกอุปกรณ์ปิดอยู่แล้ว"); return; }
+  targets.forEach(ch => busy.add(ch));
+  renderSwitches(lastData.relay);
+  const results = await Promise.allSettled(targets.map(ch =>
+    api({ action: "set", ch, state: "OFF" }).then(d => { if (d.error) throw new Error(d.error); })
+  ));
+  let failed = 0;
+  results.forEach((res, i) => {
+    const ch = targets[i];
+    busy.delete(ch);
+    if (res.status === "fulfilled") {
+      lastData.relay[ch - 1].state = "OFF";
+      waitUntil[ch] = Date.now() + 10000;
+    } else failed++;
+  });
+  setTimeout(() => lastData && renderSwitches(lastData.relay), 10200);
+  renderSwitches(lastData.relay);
+  toast(failed ? "ปิดไม่สำเร็จ " + failed + " ช่อง ลองใหม่อีกครั้ง" : "สั่งปิดทุกอุปกรณ์แล้ว");
+  refresh();
+}
+$("allOff").addEventListener("click", allOff);
+
+async function renameChannel(ch, current) {
+  const name = (window.prompt("ตั้งชื่อช่องที่ " + ch, current) || "").trim();
+  if (!name || name === current) return;
+  try {
+    const d = await api({ action: "rename", ch, name });
+    if (d.error) throw new Error(d.error);
+    lastData.relay[ch - 1].name = name.slice(0, 30);
+    renderSwitches(lastData.relay);
+  } catch {
+    toast("เปลี่ยนชื่อไม่สำเร็จ ลองใหม่อีกครั้ง");
+  }
+}
+
+/* ============ ช่วงเวลากราฟ ============ */
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+  hours = Number(b.dataset.hours);
+  document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  refresh();
+}));
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+
+/* ============ เริ่มทำงาน ============ */
+document.title = CFG.FARM_NAME;
+$("farmName").textContent = CFG.FARM_NAME;
+const DEFAULT_RELAYS = ["ปั๊มน้ำ", "พัดลม", "ไฟ", "วาล์ว"];
+lastData = { relay: DEFAULT_RELAYS.map(name => ({ state: "OFF", name })) };
+renderSwitches(lastData.relay);
+showApp();
+</script>
+</body>
+</html>
